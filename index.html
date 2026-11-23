@@ -123,9 +123,10 @@ button.pill{cursor:pointer}
 .step:hover .del{opacity:1}
 .step .del:hover{color:var(--red)}
 
-.step.rec{background:rgba(124,92,255,.08);border-color:rgba(124,92,255,.2)}
-.step.rec.late{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4)}
-.step.rec.today{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.35)}
+.step.rec.late{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.35)}
+.step.rec.today{border-color:rgba(245,158,11,.3)}
+.step.rec.done .due{text-decoration:none}
+.pill.late{color:#fca5a5;background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.4)}
 .rec-ico{width:22px;height:22px;display:grid;place-items:center;flex-shrink:0;font-size:14px}
 .due{font-size:11px;color:var(--muted);white-space:nowrap}
 .late .due{color:#fca5a5;font-weight:700}
@@ -318,7 +319,7 @@ function normalize(list) {
     notes: o.notes || '', color: o.color || COLORS[i % COLORS.length], createdAt: o.createdAt || Date.now(),
     steps: (o.steps || []).map(s => typeof s === 'string' ? { id: uid(), text: s, status: 'todo' }
       : { id: s.id || uid(), text: s.text || '', status: STATUS[s.status] ? s.status : (s.done ? 'done' : 'todo') }),
-    recurring: (o.recurring || []).map(r => ({ id: r.id || uid(), text: r.text || '', everyDays: Math.max(1, +r.everyDays || 1), lastDone: r.lastDone || todayISO(), history: r.history || [] }))
+    recurring: (o.recurring || []).map(r => ({ id: r.id || uid(), text: r.text || '', everyDays: Math.max(1, +r.everyDays || 1), lastDone: r.lastDone || todayISO(), history: r.history || [], ...(r.prevLastDone !== undefined && { prevLastDone: r.prevLastDone }) }))
   }));
 }
 
@@ -398,6 +399,17 @@ function pill(s) {
   return `<button class="pill ${s.status}" data-action="cycle" data-o="${s._o}" data-s="${s.id}" title="Clique para mudar o status">${STATUS[s.status]}</button>`;
 }
 
+const recDoneToday = r => r.lastDone === todayISO() && r.prevLastDone !== undefined;
+function recChk(o, r) {
+  return `<button class="chk ${recDoneToday(r) ? 'on' : ''}" data-action="rec-toggle" data-o="${o.id}" data-r="${r.id}" title="${recDoneToday(r) ? 'Desfazer' : 'Marcar como feito (reinicia o contador)'}"></button>`;
+}
+function recPill(r, i) {
+  if (recDoneToday(r)) return `<span class="pill done">Feito</span>`;
+  const cls = i.cls === 'late' ? 'late' : i.cls === 'today' ? 'doing' : 'todo';
+  const txt = i.diff < 0 ? `Atrasada ${-i.diff}d` : i.diff === 0 ? 'Hoje' : `Em ${i.diff}d`;
+  return `<span class="pill ${cls}">${txt}</span>`;
+}
+
 function renderCards() {
   const vs = visible().slice().sort((a, b) => (a.type === 'matriz' ? -1 : 1) - (b.type === 'matriz' ? -1 : 1));
   if (!vs.length) return emptyState();
@@ -431,11 +443,11 @@ function renderCards() {
         <div class="progress"><i style="width:${pct}%"></i></div>
       </div>
       <ul class="steps">
-        ${recs.map(({ r, i }) => `<li class="step rec ${i.cls}">
-          <span class="rec-ico" title="Recorrente a cada ${r.everyDays} dias">↻</span>
-          <span class="txt">${esc(r.text)} <span class="due">· a cada ${r.everyDays}d · ${i.label}</span></span>
-          <button class="btn-done" data-action="rec-done" data-o="${o.id}" data-r="${r.id}">Feito</button>
-        </li>`).join('')}
+        ${recs.map(({ r, i }) => { n++; return `<li class="step rec ${recDoneToday(r) ? 'done' : i.cls}">
+          <span class="num">${n}.</span>${recChk(o, r)}
+          <span class="txt">${esc(r.text)}<br><span class="due">↻ a cada ${r.everyDays}d · ${recDoneToday(r) ? 'feito hoje' : i.label}</span></span>
+          ${recPill(r, i)}
+        </li>`; }).join('')}
         ${o.steps.map(s => { s._o = o.id; n++; return `<li class="step ${s.status}">
           <span class="num">${n}.</span>${chk(s)}<span class="txt">${esc(s.text)}</span>${pill(s)}
           <button class="del" data-action="del-step" data-o="${o.id}" data-s="${s.id}" title="Remover">×</button>
@@ -458,10 +470,10 @@ function renderKanban(list, showTag, single) {
     <div class="col" data-col="${k}">
       <div class="col-h"><span class="t" style="--c:${colColor[k]}">${STATUS[k]}</span><span class="cnt">${cols[k].length + (k === 'todo' ? recs.length : 0)}</span></div>
       <div class="items">
-        ${k === 'todo' ? recs.map(({ r, o, i }) => `<div class="kitem rec ${i.cls}">
+        ${k === 'todo' ? recs.map(({ r, o, i }) => `<div class="kitem rec ${recDoneToday(r) ? 'done' : i.cls}">
           ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)} · recorrente</div>` : '<div class="otag">↻ Recorrente</div>'}
-          <div class="row"><span class="txt" style="flex:1">${esc(r.text)}</span><button class="btn-done" data-action="rec-done" data-o="${o.id}" data-r="${r.id}">Feito</button></div>
-          <div class="due">a cada ${r.everyDays}d · ${i.label}</div>
+          <div class="row">${recChk(o, r)}<span class="txt" style="flex:1">${esc(r.text)}</span>${recPill(r, i)}</div>
+          <div class="due">a cada ${r.everyDays}d · ${recDoneToday(r) ? 'feito hoje' : i.label}</div>
         </div>`).join('') : ''}
         ${cols[k].map(({ s, o }) => `<div class="kitem ${s.status}" draggable="true" data-o="${o.id}" data-s="${s.id}">
           ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</div>` : ''}
@@ -509,9 +521,18 @@ document.addEventListener('click', e => {
     case 'toggle': { const x = getStep(oid, sid); if (x && x.s) { x.s.status = x.s.status === 'done' ? 'todo' : 'done'; save(); } break; }
     case 'cycle': { const x = getStep(oid, sid); if (x && x.s) { x.s.status = { todo: 'doing', doing: 'done', done: 'todo' }[x.s.status]; save(); } break; }
     case 'del-step': { const o = findOffer(oid); if (o) { o.steps = o.steps.filter(s => s.id !== sid); save(); } break; }
-    case 'rec-done': {
+    case 'rec-toggle': {
       const o = findOffer(oid), r = o && o.recurring.find(r => r.id === rid);
-      if (r) { r.history = (r.history || []).concat(todayISO()).slice(-50); r.lastDone = todayISO(); save(); toast(`✓ "${r.text}" feito — próximo em ${r.everyDays} dias`); }
+      if (!r) break;
+      if (recDoneToday(r)) {
+        r.lastDone = r.prevLastDone; delete r.prevLastDone;
+        r.history = (r.history || []).slice(0, -1);
+        save(); toast('Desfeito');
+      } else {
+        r.prevLastDone = r.lastDone;
+        r.history = (r.history || []).concat(todayISO()).slice(-50); r.lastDone = todayISO();
+        save(); toast(`✓ "${r.text}" feito — próximo em ${r.everyDays} dias`);
+      }
       break;
     }
     case 'export': exportJSON(); break;
@@ -620,7 +641,7 @@ form.addEventListener('submit', e => {
     steps: rows('#mSteps .edit-row', r => read(r, 'text').trim() && { id: r.dataset.id || uid(), text: read(r, 'text').trim(), status: read(r, 'status') }),
     recurring: rows('#mRecs .edit-row', r => {
       const old = editing && editing.recurring.find(x => x.id === r.dataset.id);
-      return read(r, 'text').trim() && { id: r.dataset.id || uid(), text: read(r, 'text').trim(), everyDays: Math.max(1, +read(r, 'everyDays') || 1), lastDone: read(r, 'lastDone') || todayISO(), history: old ? old.history || [] : [] };
+      return read(r, 'text').trim() && { id: r.dataset.id || uid(), text: read(r, 'text').trim(), everyDays: Math.max(1, +read(r, 'everyDays') || 1), lastDone: read(r, 'lastDone') || todayISO(), history: old ? old.history || [] : [], ...(old && old.prevLastDone !== undefined && read(r, 'lastDone') === old.lastDone && { prevLastDone: old.prevLastDone }) };
     })
   };
   if (!data.name) return;
