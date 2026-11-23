@@ -7,6 +7,7 @@
 <meta name="description" content="Gestor de ofertas de Direct Response: matriz, testes, próximos passos e recorrentes.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b0d14">
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -372,6 +373,15 @@ function render() {
   else m.innerHTML = renderOfferKanban();
   const late = offers.reduce((n, o) => n + o.recurring.filter(r => recInfo(r).diff < 0).length, 0);
   document.title = (late ? `(${late}) ` : '') + 'Gestor de Ofertas DR';
+  setFavicon(late);
+}
+
+let lastFav = null;
+function setFavicon(late) {
+  if (lastFav === late) return; lastFav = late;
+  const dot = late ? `<circle cx="52" cy="12" r="11" fill="#ef4444" stroke="#0b0d14" stroke-width="3"/>` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#g)"/><text x="32" y="43" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="900" fill="#fff" letter-spacing="-1">DR</text>${dot}</svg>`;
+  document.getElementById('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
 function renderStats() {
