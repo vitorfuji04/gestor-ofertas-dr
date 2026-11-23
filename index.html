@@ -192,6 +192,16 @@ textarea.in{resize:vertical;min-height:70px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(30,33,50,.95);border:1px solid var(--border2);
   padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.has-act{pointer-events:auto;display:flex;align-items:center;gap:12px}
+.toast button{color:var(--accent2);font-weight:700;text-decoration:underline}
+
+.rec-wait{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:10px;border:1px dashed var(--border);opacity:.75}
+.rec-wait:hover{opacity:1}
+.rw{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim);min-width:0}
+.rw-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-d{white-space:nowrap}
+.rw-undo{font-size:11px;color:var(--accent2);text-decoration:underline}
+.items .rec-wait{margin-top:2px}
 
 @media (max-width:900px){.kanban{grid-template-columns:1fr}}
 @media (max-width:520px){
@@ -355,7 +365,7 @@ function recInfo(r) {
   else if (diff === 0) { label = 'Vence hoje'; cls = 'today'; }
   else if (diff === 1) label = `Amanhã (${nextStr})`;
   else label = `Em ${diff}d (${nextStr})`;
-  return { diff, label, cls };
+  return { diff, label, cls, nextStr };
 }
 
 const visible = () => offers.filter(o => ui.filter === 'all' || o.type === ui.filter);
@@ -420,6 +430,15 @@ function recPill(r, i) {
   return `<span class="pill ${cls}">${txt}</span>`;
 }
 
+function waitingHTML(items, showTag) {
+  if (!items.length) return '';
+  return `<div class="rec-wait">${items.map(({ r, o, i }) => `<div class="rw" title="Recorrente a cada ${r.everyDays} dias — volta a aparecer em ${i.nextStr}">
+    <span class="rw-t">↻ ${showTag ? `<b style="color:${o.color}">${esc(o.name)}</b> · ` : ''}${esc(r.text)}</span>
+    <span class="rw-d">${recDoneToday(r) ? 'feito hoje · ' : ''}volta ${i.diff === 1 ? 'amanhã' : `em ${i.diff}d`}</span>
+    ${recDoneToday(r) ? `<button class="rw-undo" data-action="rec-toggle" data-o="${o.id}" data-r="${r.id}">desfazer</button>` : ''}
+  </div>`).join('')}</div>`;
+}
+
 function renderCards() {
   const vs = visible().slice().sort((a, b) => (a.type === 'matriz' ? -1 : 1) - (b.type === 'matriz' ? -1 : 1));
   if (!vs.length) return emptyState();
@@ -427,7 +446,8 @@ function renderCards() {
     const done = o.steps.filter(s => s.status === 'done').length;
     const pct = o.steps.length ? Math.round(done / o.steps.length * 100) : 0;
     const profit = o.revenue - o.spend;
-    const recs = o.recurring.map(r => ({ r, i: recInfo(r) })).sort((a, b) => a.i.diff - b.i.diff);
+    const all = o.recurring.map(r => ({ r, o, i: recInfo(r) })).sort((a, b) => a.i.diff - b.i.diff);
+    const recs = all.filter(x => x.i.diff <= 0), waiting = all.filter(x => x.i.diff > 0);
     let n = 0;
     return `<article class="card ${o.type}">
       <div class="chead">
@@ -464,6 +484,7 @@ function renderCards() {
         </li>`; }).join('')}
         ${!o.steps.length && !recs.length ? '<li class="hint">Nenhum passo ainda.</li>' : ''}
       </ul>
+      ${waitingHTML(waiting, false)}
       <form class="addrow" data-add="${o.id}"><input class="in" name="t" placeholder="Adicionar próximo passo…"><button class="btn sm">＋</button></form>
       ${o.notes ? `<div class="notes">${esc(o.notes)}</div>` : ''}
     </article>`;
@@ -474,7 +495,8 @@ function renderKanban(list, showTag, single) {
   if (!list.length) return emptyState();
   const cols = { todo: [], doing: [], done: [] };
   list.forEach(o => o.steps.forEach(s => { s._o = o.id; cols[s.status].push({ s, o }); }));
-  const recs = list.flatMap(o => o.recurring.map(r => ({ r, o, i: recInfo(r) }))).sort((a, b) => a.i.diff - b.i.diff);
+  const all = list.flatMap(o => o.recurring.map(r => ({ r, o, i: recInfo(r) }))).sort((a, b) => a.i.diff - b.i.diff);
+  const recs = all.filter(x => x.i.diff <= 0), waiting = all.filter(x => x.i.diff > 0);
   const colColor = { todo: '#94a3b8', doing: '#f59e0b', done: '#22c55e' };
   return `<div class="kanban">${Object.keys(cols).map(k => `
     <div class="col" data-col="${k}">
@@ -483,8 +505,9 @@ function renderKanban(list, showTag, single) {
         ${k === 'todo' ? recs.map(({ r, o, i }) => `<div class="kitem rec ${recDoneToday(r) ? 'done' : i.cls}">
           ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)} · recorrente</div>` : '<div class="otag">↻ Recorrente</div>'}
           <div class="row">${recChk(o, r)}<span class="txt" style="flex:1">${esc(r.text)}</span>${recPill(r, i)}</div>
-          <div class="due">a cada ${r.everyDays}d · ${recDoneToday(r) ? 'feito hoje' : i.label}</div>
+          <div class="due">a cada ${r.everyDays}d · ${i.label}</div>
         </div>`).join('') : ''}
+        ${k === 'todo' ? waitingHTML(waiting, showTag) : ''}
         ${cols[k].map(({ s, o }) => `<div class="kitem ${s.status}" draggable="true" data-o="${o.id}" data-s="${s.id}">
           ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</div>` : ''}
           <div class="row">${chk(s)}<span class="txt" style="flex:1">${esc(s.text)}</span>
@@ -541,7 +564,10 @@ document.addEventListener('click', e => {
       } else {
         r.prevLastDone = r.lastDone;
         r.history = (r.history || []).concat(todayISO()).slice(-50); r.lastDone = todayISO();
-        save(); toast(`✓ "${r.text}" feito — próximo em ${r.everyDays} dias`);
+        save(); toast(`✓ "${r.text}" feito — volta em ${r.everyDays} dia${r.everyDays > 1 ? 's' : ''}`, () => {
+          if (!recDoneToday(r)) return;
+          r.lastDone = r.prevLastDone; delete r.prevLastDone; r.history = (r.history || []).slice(0, -1); save();
+        });
       }
       break;
     }
@@ -682,7 +708,17 @@ $('#fileIn').addEventListener('change', e => {
 });
 
 let tt;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2400); }
+function toast(msg, undo) {
+  const t = $('#toast'); t.textContent = msg;
+  t.classList.toggle('has-act', !!undo);
+  if (undo) {
+    const b = document.createElement('button'); b.textContent = 'Desfazer';
+    b.onclick = () => { undo(); t.classList.remove('show', 'has-act'); };
+    t.appendChild(b);
+  }
+  t.classList.add('show'); clearTimeout(tt);
+  tt = setTimeout(() => t.classList.remove('show', 'has-act'), undo ? 5000 : 2400);
+}
 
 if (!localStorage.getItem(KEY)) { try { localStorage.setItem(KEY, JSON.stringify(offers)); } catch (e) {} }
 render();
