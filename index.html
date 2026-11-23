@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Ofertas DR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d14; --bg2:#121521;
+  --glass:rgba(255,255,255,.045); --glass2:rgba(255,255,255,.075);
+  --border:rgba(255,255,255,.09); --border2:rgba(255,255,255,.16);
+  --text:#e8eaf2; --muted:#8b90a6; --dim:#5d6178;
+  --accent:#7c5cff; --accent2:#a78bfa;
+  --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --blue:#3b82f6; --pink:#ec4899;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; line-height:1.45;
+  background-image:
+    radial-gradient(900px 500px at 10% -10%, rgba(124,92,255,.22), transparent 60%),
+    radial-gradient(800px 500px at 110% 10%, rgba(236,72,153,.13), transparent 60%),
+    radial-gradient(700px 600px at 50% 120%, rgba(59,130,246,.12), transparent 60%);
+  background-attachment:fixed;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.wrap{max-width:1400px;margin:0 auto;padding:24px 20px 60px}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;
+  background:linear-gradient(135deg,var(--accent),var(--pink));box-shadow:0 8px 24px rgba(124,92,255,.35)}
+.brand h1{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.brand p{color:var(--muted);font-size:12.5px}
+.hactions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-weight:600;font-size:13px;
+  background:var(--glass2);border:1px solid var(--border);transition:.15s}
+.btn:hover{background:rgba(255,255,255,.12);border-color:var(--border2)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#6246ea);border-color:transparent;box-shadow:0 6px 18px rgba(124,92,255,.35)}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.danger{color:#fca5a5}
+.btn.danger:hover{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4)}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.btn.icon{padding:7px 9px}
+select.btn{appearance:none;padding-right:14px}
+select option{background:var(--bg2)}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;backdrop-filter:blur(14px)}
+.stat .l{color:var(--muted);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.stat .v{font-size:22px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
+.stat.alert{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08)}
+.stat.alert .v{color:#fca5a5}
+
+/* Toolbar */
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.seg{display:inline-flex;background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:4px;gap:2px}
+.seg button{padding:7px 13px;border-radius:9px;font-weight:600;font-size:13px;color:var(--muted);transition:.15s}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:rgba(124,92,255,.25);color:#fff;box-shadow:inset 0 0 0 1px rgba(124,92,255,.5)}
+
+/* Cards view */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+.card{background:var(--glass);border:1px solid var(--border);border-radius:20px;padding:18px;backdrop-filter:blur(16px);
+  display:flex;flex-direction:column;gap:14px;transition:.2s}
+.card:hover{border-color:var(--border2)}
+.card.matriz{border-color:rgba(245,158,11,.35);box-shadow:0 0 0 1px rgba(245,158,11,.1),0 10px 40px rgba(245,158,11,.06)}
+.chead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.chead h3{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.chead .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border);background:var(--glass2);text-transform:uppercase;letter-spacing:.03em}
+.badge.matriz{color:#fcd34d;border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.1)}
+.badge.teste{color:#93c5fd;border-color:rgba(59,130,246,.4);background:rgba(59,130,246,.1)}
+.badge.s-ativa{color:#86efac;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.1)}
+.badge.s-pausada{color:#cbd5e1}
+.badge.s-validando{color:#c4b5fd;border-color:rgba(124,92,255,.4);background:rgba(124,92,255,.12)}
+.badge.s-morta{color:#fca5a5;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08)}
+.cactions{display:flex;gap:4px;flex-shrink:0}
+
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.metric{background:rgba(0,0,0,.2);border:1px solid var(--border);border-radius:12px;padding:8px 10px}
+.metric .l{font-size:10.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.metric .v{font-weight:700;font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos{color:#86efac}.neg{color:#fca5a5}
+
+.sect-title{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.progress{height:6px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;margin-top:6px}
+.progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--pink));border-radius:99px;transition:.3s}
+
+.steps{list-style:none;display:flex;flex-direction:column;gap:6px}
+.step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:rgba(0,0,0,.18);border:1px solid transparent;transition:.15s}
+.step:hover{border-color:var(--border)}
+.step .num{font-size:11px;font-weight:700;color:var(--dim);width:16px;text-align:right;flex-shrink:0}
+.step .txt{flex:1;min-width:0;word-break:break-word}
+.step.done .txt{text-decoration:line-through;color:var(--dim)}
+.chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);flex-shrink:0;display:grid;place-items:center;transition:.15s}
+.chk:hover{border-color:var(--accent2)}
+.chk.on{background:var(--green);border-color:var(--green)}
+.chk.on::after{content:"";width:6px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.chk.half{border-color:var(--amber);background:radial-gradient(circle,var(--amber) 35%,transparent 40%)}
+.pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;flex-shrink:0;border:1px solid transparent}
+.pill.todo{color:#cbd5e1;background:rgba(148,163,184,.12);border-color:rgba(148,163,184,.25)}
+.pill.doing{color:#fcd34d;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3)}
+.pill.done{color:#86efac;background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.3)}
+button.pill{cursor:pointer}
+.step .del{opacity:0;color:var(--dim);font-size:16px;padding:0 4px;transition:.15s}
+.step:hover .del{opacity:1}
+.step .del:hover{color:var(--red)}
+
+.step.rec{background:rgba(124,92,255,.08);border-color:rgba(124,92,255,.2)}
+.step.rec.late{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4)}
+.step.rec.today{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.35)}
+.rec-ico{width:22px;height:22px;display:grid;place-items:center;flex-shrink:0;font-size:14px}
+.due{font-size:11px;color:var(--muted);white-space:nowrap}
+.late .due{color:#fca5a5;font-weight:700}
+.today .due{color:#fcd34d;font-weight:700}
+.btn-done{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px;background:rgba(34,197,94,.15);color:#86efac;border:1px solid rgba(34,197,94,.35);flex-shrink:0}
+.btn-done:hover{background:rgba(34,197,94,.3)}
+
+.addrow{display:flex;gap:6px}
+.addrow input{flex:1}
+input.in,select.in,textarea.in{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:10px;padding:8px 11px;outline:none;transition:.15s}
+input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,92,255,.2)}
+textarea.in{resize:vertical;min-height:70px}
+.notes{font-size:12.5px;color:var(--muted);background:rgba(0,0,0,.15);border-radius:10px;padding:8px 10px;white-space:pre-wrap}
+
+/* Kanban */
+.kb-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kb-tab{padding:7px 13px;border-radius:10px;font-weight:600;font-size:13px;background:var(--glass);border:1px solid var(--border);color:var(--muted)}
+.kb-tab:hover{color:var(--text)}
+.kb-tab.on{color:#fff;border-color:rgba(124,92,255,.6);background:rgba(124,92,255,.2)}
+.kb-tab .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.kanban{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:14px;align-items:start}
+.col{background:var(--glass);border:1px solid var(--border);border-radius:18px;padding:12px;min-height:200px;backdrop-filter:blur(14px);transition:.15s}
+.col.over{border-color:var(--accent);background:rgba(124,92,255,.1)}
+.col-h{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 12px;font-weight:700}
+.col-h .cnt{font-size:12px;color:var(--muted);background:var(--glass2);padding:2px 8px;border-radius:99px}
+.col-h .t{display:flex;align-items:center;gap:8px}
+.col-h .t::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.items{display:flex;flex-direction:column;gap:8px;min-height:60px}
+.kitem{background:rgba(18,21,33,.85);border:1px solid var(--border);border-radius:12px;padding:10px 12px;cursor:grab;transition:.15s;display:flex;flex-direction:column;gap:6px}
+.kitem:hover{border-color:var(--border2);transform:translateY(-1px)}
+.kitem.dragging{opacity:.4}
+.kitem.drop-before{box-shadow:0 -3px 0 var(--accent)}
+.kitem .otag{font-size:11px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:6px}
+.kitem .otag .dot{width:7px;height:7px;border-radius:50%}
+.kitem .row{display:flex;align-items:center;gap:8px}
+.kitem.done .txt{text-decoration:line-through;color:var(--dim)}
+.kitem.rec{cursor:default;border-color:rgba(124,92,255,.3)}
+.kitem.rec.late{border-color:rgba(239,68,68,.5);background:rgba(60,15,20,.6)}
+.kitem.rec.today{border-color:rgba(245,158,11,.45)}
+.kadd{margin-top:8px}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted);background:var(--glass);border:1px dashed var(--border2);border-radius:20px}
+.empty h3{color:var(--text);margin-bottom:6px}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(5,6,12,.7);backdrop-filter:blur(6px);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow-y:auto}
+.overlay.open{display:flex}
+.modal{width:100%;max-width:680px;background:linear-gradient(180deg,rgba(30,33,50,.97),rgba(20,22,34,.97));border:1px solid var(--border2);border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.modal h2{font-size:18px;margin-bottom:16px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+.edit-list{display:flex;flex-direction:column;gap:6px}
+.edit-row{display:grid;gap:6px;align-items:center}
+.edit-row.s{grid-template-columns:1fr 130px 34px}
+.edit-row.r{grid-template-columns:1fr 110px 140px 34px}
+.mfoot{display:flex;justify-content:space-between;gap:8px;margin-top:20px;flex-wrap:wrap}
+.mfoot .r{display:flex;gap:8px}
+.hint{font-size:11.5px;color:var(--dim)}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(30,33,50,.95);border:1px solid var(--border2);
+  padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:900px){.kanban{grid-template-columns:1fr}}
+@media (max-width:520px){
+  .wrap{padding:16px 12px 50px}
+  .grid{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .fgrid{grid-template-columns:1fr}
+  .edit-row.r{grid-template-columns:1fr 80px 34px}
+  .edit-row.r .ld{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">DR</div>
+      <div>
+        <h1>Gestor de Ofertas</h1>
+        <p>Matriz + testes, tudo sob controle</p>
+      </div>
+    </div>
+    <div class="hactions">
+      <select class="btn" id="currency" title="Moeda">
+        <option value="EUR">€ EUR</option>
+        <option value="BRL">R$ BRL</option>
+        <option value="USD">$ USD</option>
+      </select>
+      <button class="btn" data-action="import">⬆ Importar</button>
+      <button class="btn" data-action="export">⬇ Exportar JSON</button>
+      <button class="btn primary" data-action="new">＋ Nova oferta</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <div class="toolbar">
+    <div class="seg" id="viewSeg">
+      <button data-view="cards">▦ Cards</button>
+      <button data-view="kanban">☰ Kanban Geral</button>
+      <button data-view="offer">◫ Kanban por Oferta</button>
+    </div>
+    <div class="seg" id="filterSeg">
+      <button data-filter="all">Todas</button>
+      <button data-filter="matriz">Matriz</button>
+      <button data-filter="teste">Testes</button>
+    </div>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<div class="overlay" id="overlay">
+  <form class="modal" id="form" autocomplete="off">
+    <h2 id="mTitle">Nova oferta</h2>
+    <div class="fgrid">
+      <div class="field full"><label>Nome da oferta</label><input class="in" name="name" required placeholder="Ex: Tarot Itália"></div>
+      <div class="field"><label>Tipo</label>
+        <select class="in" name="type"><option value="matriz">Matriz</option><option value="teste">Teste</option></select></div>
+      <div class="field"><label>Status</label>
+        <select class="in" name="status">
+          <option value="ativa">Ativa</option><option value="validando">Validando</option>
+          <option value="pausada">Pausada</option><option value="morta">Morta</option>
+        </select></div>
+      <div class="field"><label>País / GEO</label><input class="in" name="country" placeholder="Ex: IT"></div>
+      <div class="field"><label>Nicho</label><input class="in" name="niche" placeholder="Ex: Tarot"></div>
+      <div class="field"><label>Gasto</label><input class="in" name="spend" type="number" step="0.01" min="0" placeholder="0"></div>
+      <div class="field"><label>Receita</label><input class="in" name="revenue" type="number" step="0.01" min="0" placeholder="0"></div>
+      <div class="field full"><label>Notas</label><textarea class="in" name="notes" placeholder="Links, observações, ângulos..."></textarea></div>
+
+      <div class="field full">
+        <div class="sect-title"><span>Próximos passos</span><button type="button" class="btn sm" data-action="m-add-step">＋ Passo</button></div>
+        <div class="edit-list" id="mSteps"></div>
+      </div>
+      <div class="field full">
+        <div class="sect-title"><span>Tarefas recorrentes</span><button type="button" class="btn sm" data-action="m-add-rec">＋ Recorrente</button></div>
+        <div class="edit-list" id="mRecs"></div>
+        <span class="hint">Repete a cada X dias. “Último feito” define quando vence a próxima.</span>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button type="button" class="btn danger" id="mDelete" data-action="m-delete">Excluir</button>
+      <div class="r">
+        <button type="button" class="btn" data-action="close">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<input type="file" id="fileIn" accept="application/json,.json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const KEY = 'dr_offers_v3';
+const UI_KEY = 'dr_ui_v1';
+const STATUS = { todo: 'A Fazer', doing: 'Andamento', done: 'Concluído' };
+const COLORS = ['#f59e0b','#7c5cff','#3b82f6','#ec4899','#22c55e','#06b6d4','#f97316','#a855f7','#14b8a6','#eab308'];
+
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+
+function seed() {
+  return [{
+    id: uid(), name: 'Tarot Itália', type: 'matriz', status: 'ativa', country: 'IT', niche: 'Tarot / Espiritualidade',
+    spend: 0, revenue: 0, notes: 'Oferta matriz (cash cow).', color: COLORS[0], createdAt: Date.now(),
+    steps: [
+      { id: uid(), text: 'Escalar campanhas vencedoras', status: 'doing' },
+      { id: uid(), text: 'Testar nova VSL / lead', status: 'todo' },
+      { id: uid(), text: 'Revisar upsells e checkout', status: 'todo' }
+    ],
+    recurring: [{ id: uid(), text: 'Testar novos ads', everyDays: 5, lastDone: todayISO() }]
+  }];
+}
+
+function normalize(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((o, i) => ({
+    id: o.id || uid(), name: o.name || 'Sem nome', type: o.type === 'matriz' ? 'matriz' : 'teste',
+    status: o.status || 'ativa', country: o.country || '', niche: o.niche || '',
+    spend: +o.spend || +(o.metrics && o.metrics.spend) || 0,
+    revenue: +o.revenue || +(o.metrics && o.metrics.revenue) || 0,
+    notes: o.notes || '', color: o.color || COLORS[i % COLORS.length], createdAt: o.createdAt || Date.now(),
+    steps: (o.steps || []).map(s => typeof s === 'string' ? { id: uid(), text: s, status: 'todo' }
+      : { id: s.id || uid(), text: s.text || '', status: STATUS[s.status] ? s.status : (s.done ? 'done' : 'todo') }),
+    recurring: (o.recurring || []).map(r => ({ id: r.id || uid(), text: r.text || '', everyDays: Math.max(1, +r.everyDays || 1), lastDone: r.lastDone || todayISO(), history: r.history || [] }))
+  }));
+}
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); } catch (e) {}
+  return seed();
+}
+let offers = load();
+let ui = { view: 'cards', filter: 'all', offerId: null, currency: 'EUR' };
+try { Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(offers)); } catch (e) { toast('Erro ao salvar no navegador'); }
+  render();
+}
+function saveUI() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }
+
+function money(v) {
+  const loc = ui.currency === 'BRL' ? 'pt-BR' : ui.currency === 'USD' ? 'en-US' : 'it-IT';
+  return new Intl.NumberFormat(loc, { style: 'currency', currency: ui.currency, maximumFractionDigits: Math.abs(v) >= 10000 ? 0 : 2 }).format(v || 0);
+}
+const roas = o => o.spend > 0 ? o.revenue / o.spend : 0;
+
+function recInfo(r) {
+  const last = new Date(r.lastDone + 'T00:00:00');
+  const next = new Date(last); next.setDate(next.getDate() + r.everyDays);
+  const today = new Date(todayISO() + 'T00:00:00');
+  const diff = Math.round((next - today) / 86400000);
+  const nextStr = next.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  let label, cls = '';
+  if (diff < 0) { label = `Atrasada ${-diff}d (${nextStr})`; cls = 'late'; }
+  else if (diff === 0) { label = 'Vence hoje'; cls = 'today'; }
+  else if (diff === 1) label = `Amanhã (${nextStr})`;
+  else label = `Em ${diff}d (${nextStr})`;
+  return { diff, label, cls };
+}
+
+const visible = () => offers.filter(o => ui.filter === 'all' || o.type === ui.filter);
+const findOffer = id => offers.find(o => o.id === id);
+
+/* ---------- Render ---------- */
+function render() {
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.view === ui.view));
+  document.querySelectorAll('#filterSeg button').forEach(b => b.classList.toggle('on', b.dataset.filter === ui.filter));
+  $('#currency').value = ui.currency;
+  renderStats();
+  const m = $('#main');
+  if (ui.view === 'cards') m.innerHTML = renderCards();
+  else if (ui.view === 'kanban') m.innerHTML = renderKanban(visible(), true);
+  else m.innerHTML = renderOfferKanban();
+  const late = offers.reduce((n, o) => n + o.recurring.filter(r => recInfo(r).diff < 0).length, 0);
+  document.title = (late ? `(${late}) ` : '') + 'Gestor de Ofertas DR';
+}
+
+function renderStats() {
+  const vs = visible();
+  const spend = vs.reduce((a, o) => a + o.spend, 0), rev = vs.reduce((a, o) => a + o.revenue, 0);
+  const profit = rev - spend;
+  const steps = vs.flatMap(o => o.steps);
+  const pending = steps.filter(s => s.status !== 'done').length;
+  const late = vs.reduce((n, o) => n + o.recurring.filter(r => recInfo(r).diff < 0).length, 0);
+  const tests = vs.filter(o => o.type === 'teste').length;
+  $('#stats').innerHTML = `
+    <div class="stat"><div class="l">Ofertas</div><div class="v">${vs.length}<span style="font-size:13px;color:var(--muted);font-weight:600"> · ${tests} testes</span></div></div>
+    <div class="stat"><div class="l">Gasto</div><div class="v">${money(spend)}</div></div>
+    <div class="stat"><div class="l">Receita</div><div class="v">${money(rev)}</div></div>
+    <div class="stat"><div class="l">Lucro</div><div class="v ${profit >= 0 ? 'pos' : 'neg'}">${money(profit)}</div></div>
+    <div class="stat"><div class="l">ROAS</div><div class="v">${spend > 0 ? (rev / spend).toFixed(2) + 'x' : '—'}</div></div>
+    <div class="stat"><div class="l">Passos pendentes</div><div class="v">${pending}</div></div>
+    <div class="stat ${late ? 'alert' : ''}"><div class="l">Recorrentes atrasadas</div><div class="v">${late}</div></div>`;
+}
+
+function chk(s) {
+  return `<button class="chk ${s.status === 'done' ? 'on' : s.status === 'doing' ? 'half' : ''}" data-action="toggle" data-o="${s._o}" data-s="${s.id}" title="Marcar como feito"></button>`;
+}
+function pill(s) {
+  return `<button class="pill ${s.status}" data-action="cycle" data-o="${s._o}" data-s="${s.id}" title="Clique para mudar o status">${STATUS[s.status]}</button>`;
+}
+
+function renderCards() {
+  const vs = visible().slice().sort((a, b) => (a.type === 'matriz' ? -1 : 1) - (b.type === 'matriz' ? -1 : 1));
+  if (!vs.length) return emptyState();
+  return `<div class="grid">${vs.map(o => {
+    const done = o.steps.filter(s => s.status === 'done').length;
+    const pct = o.steps.length ? Math.round(done / o.steps.length * 100) : 0;
+    const profit = o.revenue - o.spend;
+    const recs = o.recurring.map(r => ({ r, i: recInfo(r) })).sort((a, b) => a.i.diff - b.i.diff);
+    let n = 0;
+    return `<article class="card ${o.type}">
+      <div class="chead">
+        <div>
+          <h3>${esc(o.name)}</h3>
+          <div class="meta">${[o.country, o.niche].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+          <div class="badges"><span class="badge ${o.type}">${o.type === 'matriz' ? '★ Matriz' : 'Teste'}</span><span class="badge s-${o.status}">${esc(o.status)}</span></div>
+        </div>
+        <div class="cactions">
+          <button class="btn icon sm" data-action="open-kb" data-o="${o.id}" title="Abrir Kanban">◫</button>
+          <button class="btn icon sm" data-action="edit" data-o="${o.id}" title="Editar">✎</button>
+          <button class="btn icon sm danger" data-action="delete" data-o="${o.id}" title="Excluir">🗑</button>
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="l">Gasto</div><div class="v">${money(o.spend)}</div></div>
+        <div class="metric"><div class="l">Receita</div><div class="v">${money(o.revenue)}</div></div>
+        <div class="metric"><div class="l">Lucro</div><div class="v ${profit >= 0 ? 'pos' : 'neg'}">${money(profit)}</div></div>
+        <div class="metric"><div class="l">ROAS</div><div class="v">${o.spend > 0 ? roas(o).toFixed(2) + 'x' : '—'}</div></div>
+      </div>
+      <div>
+        <div class="sect-title"><span>Próximos passos</span><span>${done}/${o.steps.length} · ${pct}%</span></div>
+        <div class="progress"><i style="width:${pct}%"></i></div>
+      </div>
+      <ul class="steps">
+        ${recs.map(({ r, i }) => `<li class="step rec ${i.cls}">
+          <span class="rec-ico" title="Recorrente a cada ${r.everyDays} dias">↻</span>
+          <span class="txt">${esc(r.text)} <span class="due">· a cada ${r.everyDays}d · ${i.label}</span></span>
+          <button class="btn-done" data-action="rec-done" data-o="${o.id}" data-r="${r.id}">Feito</button>
+        </li>`).join('')}
+        ${o.steps.map(s => { s._o = o.id; n++; return `<li class="step ${s.status}">
+          <span class="num">${n}.</span>${chk(s)}<span class="txt">${esc(s.text)}</span>${pill(s)}
+          <button class="del" data-action="del-step" data-o="${o.id}" data-s="${s.id}" title="Remover">×</button>
+        </li>`; }).join('')}
+        ${!o.steps.length && !recs.length ? '<li class="hint">Nenhum passo ainda.</li>' : ''}
+      </ul>
+      <form class="addrow" data-add="${o.id}"><input class="in" name="t" placeholder="Adicionar próximo passo…"><button class="btn sm">＋</button></form>
+      ${o.notes ? `<div class="notes">${esc(o.notes)}</div>` : ''}
+    </article>`;
+  }).join('')}</div>`;
+}
+
+function renderKanban(list, showTag, single) {
+  if (!list.length) return emptyState();
+  const cols = { todo: [], doing: [], done: [] };
+  list.forEach(o => o.steps.forEach(s => { s._o = o.id; cols[s.status].push({ s, o }); }));
+  const recs = list.flatMap(o => o.recurring.map(r => ({ r, o, i: recInfo(r) }))).sort((a, b) => a.i.diff - b.i.diff);
+  const colColor = { todo: '#94a3b8', doing: '#f59e0b', done: '#22c55e' };
+  return `<div class="kanban">${Object.keys(cols).map(k => `
+    <div class="col" data-col="${k}">
+      <div class="col-h"><span class="t" style="--c:${colColor[k]}">${STATUS[k]}</span><span class="cnt">${cols[k].length + (k === 'todo' ? recs.length : 0)}</span></div>
+      <div class="items">
+        ${k === 'todo' ? recs.map(({ r, o, i }) => `<div class="kitem rec ${i.cls}">
+          ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)} · recorrente</div>` : '<div class="otag">↻ Recorrente</div>'}
+          <div class="row"><span class="txt" style="flex:1">${esc(r.text)}</span><button class="btn-done" data-action="rec-done" data-o="${o.id}" data-r="${r.id}">Feito</button></div>
+          <div class="due">a cada ${r.everyDays}d · ${i.label}</div>
+        </div>`).join('') : ''}
+        ${cols[k].map(({ s, o }) => `<div class="kitem ${s.status}" draggable="true" data-o="${o.id}" data-s="${s.id}">
+          ${showTag ? `<div class="otag"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</div>` : ''}
+          <div class="row">${chk(s)}<span class="txt" style="flex:1">${esc(s.text)}</span>
+          <button class="del" style="opacity:.5" data-action="del-step" data-o="${o.id}" data-s="${s.id}" title="Remover">×</button></div>
+        </div>`).join('')}
+      </div>
+      ${single ? `<form class="addrow kadd" data-add="${single}" data-status="${k}"><input class="in" name="t" placeholder="Novo cartão…"><button class="btn sm">＋</button></form>` : ''}
+    </div>`).join('')}</div>`;
+}
+
+function renderOfferKanban() {
+  const vs = visible();
+  if (!vs.length) return emptyState();
+  if (!vs.find(o => o.id === ui.offerId)) ui.offerId = vs[0].id;
+  const o = findOffer(ui.offerId);
+  const profit = o.revenue - o.spend;
+  return `<div class="kb-tabs">${vs.map(x => `<button class="kb-tab ${x.id === o.id ? 'on' : ''}" data-action="pick" data-o="${x.id}"><span class="dot" style="background:${x.color}"></span>${esc(x.name)}</button>`).join('')}</div>
+    <div class="toolbar" style="margin-bottom:12px">
+      <div class="badges" style="margin:0"><span class="badge ${o.type}">${o.type === 'matriz' ? '★ Matriz' : 'Teste'}</span><span class="badge s-${o.status}">${esc(o.status)}</span>
+      <span class="badge">Lucro <b class="${profit >= 0 ? 'pos' : 'neg'}">${money(profit)}</b></span><span class="badge">ROAS ${o.spend > 0 ? roas(o).toFixed(2) + 'x' : '—'}</span></div>
+      <button class="btn sm" data-action="edit" data-o="${o.id}">✎ Editar oferta</button>
+    </div>
+    ${renderKanban([o], false, o.id)}`;
+}
+
+function emptyState() {
+  return `<div class="empty"><h3>Nenhuma oferta aqui</h3><p>Crie uma oferta para começar a organizar seus próximos passos.</p><br><button class="btn primary" data-action="new">＋ Nova oferta</button></div>`;
+}
+
+/* ---------- Actions ---------- */
+function getStep(oid, sid) { const o = findOffer(oid); return o && { o, s: o.steps.find(s => s.id === sid) }; }
+
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-view]'); if (v) { ui.view = v.dataset.view; saveUI(); render(); return; }
+  const f = e.target.closest('[data-filter]'); if (f) { ui.filter = f.dataset.filter; saveUI(); render(); return; }
+  const b = e.target.closest('[data-action]'); if (!b) return;
+  const { o: oid, s: sid, r: rid } = b.dataset;
+  switch (b.dataset.action) {
+    case 'new': openModal(); break;
+    case 'edit': openModal(findOffer(oid)); break;
+    case 'delete': delOffer(oid); break;
+    case 'open-kb': ui.view = 'offer'; ui.offerId = oid; saveUI(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+    case 'pick': ui.offerId = oid; saveUI(); render(); break;
+    case 'toggle': { const x = getStep(oid, sid); if (x && x.s) { x.s.status = x.s.status === 'done' ? 'todo' : 'done'; save(); } break; }
+    case 'cycle': { const x = getStep(oid, sid); if (x && x.s) { x.s.status = { todo: 'doing', doing: 'done', done: 'todo' }[x.s.status]; save(); } break; }
+    case 'del-step': { const o = findOffer(oid); if (o) { o.steps = o.steps.filter(s => s.id !== sid); save(); } break; }
+    case 'rec-done': {
+      const o = findOffer(oid), r = o && o.recurring.find(r => r.id === rid);
+      if (r) { r.history = (r.history || []).concat(todayISO()).slice(-50); r.lastDone = todayISO(); save(); toast(`✓ "${r.text}" feito — próximo em ${r.everyDays} dias`); }
+      break;
+    }
+    case 'export': exportJSON(); break;
+    case 'import': $('#fileIn').click(); break;
+    case 'close': closeModal(); break;
+    case 'm-add-step': addStepRow(); break;
+    case 'm-add-rec': addRecRow(); break;
+    case 'm-del-row': b.closest('.edit-row').remove(); break;
+    case 'm-delete': if (editing && delOffer(editing.id)) closeModal(); break;
+  }
+});
+
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-add]'); if (!f) return;
+  e.preventDefault();
+  const t = f.t.value.trim(); if (!t) return;
+  const o = findOffer(f.dataset.add); if (!o) return;
+  o.steps.push({ id: uid(), text: t, status: f.dataset.status || 'todo' });
+  save();
+  const again = document.querySelector(`form[data-add="${o.id}"]${f.dataset.status ? `[data-status="${f.dataset.status}"]` : ''} input`);
+  if (again) again.focus();
+});
+
+function delOffer(id) {
+  const o = findOffer(id); if (!o) return false;
+  if (!confirm(`Excluir a oferta "${o.name}"? Isso não pode ser desfeito.`)) return false;
+  offers = offers.filter(x => x.id !== id); save(); toast('Oferta excluída'); return true;
+}
+
+$('#currency').addEventListener('change', e => { ui.currency = e.target.value; saveUI(); render(); });
+
+/* ---------- Drag & drop ---------- */
+let drag = null;
+document.addEventListener('dragstart', e => {
+  const it = e.target.closest('.kitem[draggable]'); if (!it) return;
+  drag = { o: it.dataset.o, s: it.dataset.s }; it.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', it.dataset.s);
+});
+document.addEventListener('dragend', () => { drag = null; document.querySelectorAll('.dragging,.over,.drop-before').forEach(x => x.classList.remove('dragging', 'over', 'drop-before')); });
+document.addEventListener('dragover', e => {
+  const col = e.target.closest('.col'); if (!col || !drag) return;
+  e.preventDefault();
+  document.querySelectorAll('.col.over').forEach(c => c !== col && c.classList.remove('over'));
+  col.classList.add('over');
+  document.querySelectorAll('.drop-before').forEach(x => x.classList.remove('drop-before'));
+  const tgt = e.target.closest('.kitem[draggable]');
+  if (tgt && tgt.dataset.s !== drag.s && tgt.dataset.o === drag.o) tgt.classList.add('drop-before');
+});
+document.addEventListener('dragleave', e => { const col = e.target.closest('.col'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('over'); });
+document.addEventListener('drop', e => {
+  const col = e.target.closest('.col'); if (!col || !drag) return;
+  e.preventDefault();
+  const x = getStep(drag.o, drag.s); if (!x || !x.s) return;
+  x.s.status = col.dataset.col;
+  const tgt = e.target.closest('.kitem[draggable]');
+  if (tgt && tgt.dataset.o === drag.o && tgt.dataset.s !== drag.s) {
+    const arr = x.o.steps; arr.splice(arr.indexOf(x.s), 1);
+    arr.splice(arr.findIndex(s => s.id === tgt.dataset.s), 0, x.s);
+  }
+  save();
+});
+
+/* ---------- Modal ---------- */
+let editing = null;
+const form = $('#form');
+function addStepRow(s = { text: '', status: 'todo' }) {
+  const d = document.createElement('div'); d.className = 'edit-row s'; d.dataset.id = s.id || '';
+  d.innerHTML = `<input class="in" data-k="text" value="${esc(s.text)}" placeholder="Descrição do passo">
+    <select class="in" data-k="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === s.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <button type="button" class="btn icon sm danger" data-action="m-del-row">×</button>`;
+  $('#mSteps').appendChild(d); if (!s.text) d.querySelector('input').focus();
+}
+function addRecRow(r = { text: '', everyDays: 5, lastDone: todayISO() }) {
+  const d = document.createElement('div'); d.className = 'edit-row r'; d.dataset.id = r.id || '';
+  d.innerHTML = `<input class="in" data-k="text" value="${esc(r.text)}" placeholder="Ex: Testar novos ads">
+    <input class="in" data-k="everyDays" type="number" min="1" value="${r.everyDays}" title="A cada X dias">
+    <input class="in ld" data-k="lastDone" type="date" value="${r.lastDone}" title="Último feito">
+    <button type="button" class="btn icon sm danger" data-action="m-del-row">×</button>`;
+  $('#mRecs').appendChild(d); if (!r.text) d.querySelector('input').focus();
+}
+function openModal(o) {
+  editing = o || null;
+  form.reset(); $('#mSteps').innerHTML = ''; $('#mRecs').innerHTML = '';
+  $('#mTitle').textContent = o ? 'Editar oferta' : 'Nova oferta';
+  $('#mDelete').style.visibility = o ? 'visible' : 'hidden';
+  const d = o || { type: offers.some(x => x.type === 'matriz') ? 'teste' : 'matriz', status: 'validando' };
+  ['name', 'type', 'status', 'country', 'niche', 'notes'].forEach(k => form[k].value = d[k] || form[k].value);
+  form.spend.value = o ? o.spend || '' : ''; form.revenue.value = o ? o.revenue || '' : '';
+  (o ? o.steps : []).forEach(s => addStepRow(s));
+  (o ? o.recurring : []).forEach(r => addRecRow(r));
+  $('#overlay').classList.add('open');
+  setTimeout(() => form.name.focus(), 30);
+}
+function closeModal() { $('#overlay').classList.remove('open'); editing = null; }
+$('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#overlay').classList.contains('open')) closeModal(); });
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const rows = (sel, fn) => [...document.querySelectorAll(sel)].map(fn).filter(Boolean);
+  const read = (row, k) => row.querySelector(`[data-k="${k}"]`).value;
+  const data = {
+    name: form.name.value.trim(), type: form.type.value, status: form.status.value,
+    country: form.country.value.trim(), niche: form.niche.value.trim(), notes: form.notes.value.trim(),
+    spend: +form.spend.value || 0, revenue: +form.revenue.value || 0,
+    steps: rows('#mSteps .edit-row', r => read(r, 'text').trim() && { id: r.dataset.id || uid(), text: read(r, 'text').trim(), status: read(r, 'status') }),
+    recurring: rows('#mRecs .edit-row', r => {
+      const old = editing && editing.recurring.find(x => x.id === r.dataset.id);
+      return read(r, 'text').trim() && { id: r.dataset.id || uid(), text: read(r, 'text').trim(), everyDays: Math.max(1, +read(r, 'everyDays') || 1), lastDone: read(r, 'lastDone') || todayISO(), history: old ? old.history || [] : [] };
+    })
+  };
+  if (!data.name) return;
+  if (editing) Object.assign(editing, data);
+  else { const o = { id: uid(), color: COLORS[offers.length % COLORS.length], createdAt: Date.now(), ...data }; offers.push(o); ui.offerId = o.id; saveUI(); }
+  closeModal(); save(); toast('Oferta salva');
+});
+
+/* ---------- Import / export ---------- */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), offers }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `gestor-ofertas-${todayISO()}.json`; a.click(); URL.revokeObjectURL(a.href);
+}
+$('#fileIn').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const j = JSON.parse(rd.result); const list = normalize(Array.isArray(j) ? j : j.offers);
+      if (!list.length) throw new Error();
+      if (!confirm(`Importar ${list.length} oferta(s)? Isso substitui os dados atuais.`)) return;
+      offers = list; save(); toast('Dados importados');
+    } catch (err) { toast('Arquivo JSON inválido'); }
+    e.target.value = '';
+  };
+  rd.readAsText(file);
+});
+
+let tt;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2400); }
+
+if (!localStorage.getItem(KEY)) { try { localStorage.setItem(KEY, JSON.stringify(offers)); } catch (e) {} }
+render();
+})();
+</script>
+</body>
+</html>
