@@ -51,6 +51,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 .btn.primary:hover{filter:brightness(1.1)}
 .btn.danger{color:#fca5a5}
 .btn.danger:hover{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4)}
+.btn.cloud.ok{color:#86efac;border-color:rgba(34,197,94,.35)}
+.btn.cloud.busy{color:#c4b5fd}
+.btn.cloud.warn{color:#fcd34d;border-color:rgba(245,158,11,.4)}
 .btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
 .btn.icon{padding:7px 9px}
 select.btn{appearance:none;padding-right:14px}
@@ -225,6 +228,7 @@ textarea.in{resize:vertical;min-height:70px}
       </div>
     </div>
     <div class="hactions">
+      <button class="btn cloud" id="cloudBtn" data-action="cloud">☁ Conectar nuvem</button>
       <select class="btn" id="currency" title="Moeda">
         <option value="EUR">€ EUR</option>
         <option value="BRL">R$ BRL</option>
@@ -252,6 +256,19 @@ textarea.in{resize:vertical;min-height:70px}
   </div>
 
   <main id="main"></main>
+</div>
+
+<div class="overlay" id="cloudOverlay">
+  <form class="modal" id="cloudForm" autocomplete="off" style="max-width:420px">
+    <h2>☁ Conectar à nuvem</h2>
+    <p class="hint" style="margin-bottom:14px;font-size:13px">Suas ofertas passam a ficar salvas no banco de dados, e aparecem iguais em qualquer aparelho. Digite a senha do app (a que foi definida em <b>APP_PASSWORD</b> na Vercel).</p>
+    <div class="field"><label>Senha do app</label><input class="in" type="password" name="pw" required autocomplete="current-password"></div>
+    <p class="hint" id="cloudErr" style="color:#fca5a5;margin-top:8px"></p>
+    <div class="mfoot"><span></span><div class="r">
+      <button type="button" class="btn" data-action="cloud-close">Cancelar</button>
+      <button type="submit" class="btn primary">Conectar</button>
+    </div></div>
+  </form>
 </div>
 
 <div class="overlay" id="overlay">
@@ -342,9 +359,98 @@ let offers = load();
 let ui = { view: 'cards', filter: 'all', offerId: null, currency: 'EUR' };
 try { Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) {}
 
+const strip = (k, v) => k === '_o' ? undefined : v;
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(offers)); } catch (e) { toast('Erro ao salvar no navegador'); }
+  try { localStorage.setItem(KEY, JSON.stringify(offers, strip)); } catch (e) { toast('Erro ao salvar no navegador'); }
   render();
+  schedulePush();
+}
+
+/* ---------- Nuvem (Neon via /api/data) ---------- */
+const C_KEY = 'dr_cloud_key', C_VER = 'dr_cloud_ver', C_DIRTY = 'dr_cloud_dirty';
+const ls = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+};
+const cloud = { key: ls.get(C_KEY), version: +ls.get(C_VER) || 0, status: 'off', timer: null, busy: false, again: false };
+
+function setCloud(s) { cloud.status = s; renderCloud(); }
+function renderCloud() {
+  const b = $('#cloudBtn'); if (!b) return;
+  const m = {
+    off: ['☁ Conectar nuvem', 'Salvar as ofertas na nuvem', ''],
+    sync: ['☁ Salvo na nuvem', 'Tudo sincronizado. Clique para atualizar agora.', 'ok'],
+    saving: ['☁ Salvando…', 'Enviando para a nuvem', 'busy'],
+    offline: ['☁ Offline', 'Sem conexão: salvo só neste navegador por enquanto. Clique para tentar de novo.', 'warn'],
+    noconf: ['☁ Nuvem não configurada', 'Falta configurar DATABASE_URL / APP_PASSWORD na Vercel', 'warn'],
+    error: ['☁ Erro na nuvem', 'Não consegui salvar. Clique para tentar de novo.', 'warn']
+  }[cloud.status];
+  b.textContent = m[0]; b.title = m[1]; b.className = 'btn cloud ' + m[2];
+}
+
+async function api(method, body, key = cloud.key) {
+  const r = await fetch('/api/data', {
+    method, cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'x-app-key': key || '' },
+    body: body ? JSON.stringify(body, strip) : undefined
+  });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { status: r.status, j };
+}
+function authFail(status) {
+  if (status === 401) { cloud.key = null; ls.set(C_KEY, null); setCloud('off'); toast('Senha da nuvem incorreta'); return true; }
+  if (status === 503) { setCloud('noconf'); return true; }
+  return false;
+}
+function adopt(remote, version) {
+  offers = normalize(remote || []);
+  cloud.version = version; ls.set(C_VER, String(version)); ls.set(C_DIRTY, null);
+  try { localStorage.setItem(KEY, JSON.stringify(offers, strip)); } catch (e) {}
+  render();
+}
+function conflict(j) {
+  ls.set('dr_offers_conflict', JSON.stringify({ at: new Date().toISOString(), offers }, strip));
+  adopt(j.offers, j.version); setCloud('sync');
+  toast('Outro aparelho alterou os dados — carreguei a versão mais nova');
+}
+
+function schedulePush() {
+  ls.set(C_DIRTY, '1');
+  if (!cloud.key) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(() => { cloud.timer = null; push(); }, 700);
+  setCloud('saving');
+}
+async function push() {
+  if (!cloud.key) return;
+  if (cloud.busy) { cloud.again = true; return; }
+  cloud.busy = true; setCloud('saving');
+  try {
+    const { status, j } = await api('PUT', { offers, version: cloud.version });
+    if (authFail(status)) return;
+    if (status === 200) { cloud.version = j.version; ls.set(C_VER, String(j.version)); ls.set(C_DIRTY, null); setCloud('sync'); }
+    else if (status === 409) conflict(j);
+    else setCloud('error');
+  } catch (e) { setCloud('offline'); }
+  finally {
+    cloud.busy = false;
+    if (cloud.again) { cloud.again = false; if (ls.get(C_DIRTY)) push(); }
+  }
+}
+async function pull() {
+  if (!cloud.key) return setCloud('off');
+  if (cloud.busy || cloud.timer) return;
+  try {
+    const { status, j } = await api('GET');
+    if (authFail(status)) return;
+    if (status !== 200) return setCloud('error');
+    const dirty = !!ls.get(C_DIRTY);
+    if (j.offers === null) { cloud.version = 0; return push(); }          // nuvem vazia: envia o que está aqui
+    if (dirty && j.version === cloud.version) return push();                // mudanças locais pendentes
+    if (dirty) return conflict(j);                                          // os dois mudaram: fica a da nuvem
+    if (j.version !== cloud.version) adopt(j.offers, j.version);
+    setCloud('sync');
+  } catch (e) { setCloud('offline'); }
 }
 function saveUI() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }
 
@@ -571,6 +677,11 @@ document.addEventListener('click', e => {
       }
       break;
     }
+    case 'cloud':
+      if (cloud.status === 'off') { $('#cloudErr').textContent = ''; $('#cloudOverlay').classList.add('open'); setTimeout(() => $('#cloudForm').pw.focus(), 30); }
+      else if (cloud.status !== 'saving') { ls.get(C_DIRTY) ? push() : pull(); }
+      break;
+    case 'cloud-close': $('#cloudOverlay').classList.remove('open'); break;
     case 'export': exportJSON(); break;
     case 'import': $('#fileIn').click(); break;
     case 'close': closeModal(); break;
@@ -720,8 +831,33 @@ function toast(msg, undo) {
   tt = setTimeout(() => t.classList.remove('show', 'has-act'), undo ? 5000 : 2400);
 }
 
-if (!localStorage.getItem(KEY)) { try { localStorage.setItem(KEY, JSON.stringify(offers)); } catch (e) {} }
+$('#cloudForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pw = e.target.pw.value; const err = $('#cloudErr'); err.textContent = 'Conectando…';
+  try {
+    const { status } = await api('GET', null, pw);
+    if (status === 401) { err.textContent = 'Senha incorreta.'; return; }
+    if (status === 503) { err.textContent = 'A nuvem ainda não foi configurada na Vercel (DATABASE_URL / APP_PASSWORD).'; return; }
+    if (status !== 200) { err.textContent = 'Erro ao conectar (' + status + '). Tente de novo.'; return; }
+  } catch (x) { err.textContent = 'Sem conexão com o servidor.'; return; }
+  cloud.key = pw; ls.set(C_KEY, pw);
+  $('#cloudOverlay').classList.remove('open'); e.target.reset();
+  await pull(); toast('☁ Conectado à nuvem');
+});
+$('#cloudOverlay').addEventListener('mousedown', e => { if (e.target.id === 'cloudOverlay') e.target.classList.remove('open'); });
+window.addEventListener('focus', () => pull());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 60000);
+window.addEventListener('pagehide', () => {
+  if (!cloud.key || !cloud.timer) return;
+  try { fetch('/api/data', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json', 'x-app-key': cloud.key }, body: JSON.stringify({ offers, version: cloud.version }, strip) }); } catch (e) {}
+});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+if (!localStorage.getItem(KEY)) { try { localStorage.setItem(KEY, JSON.stringify(offers, strip)); } catch (e) {} }
 render();
+renderCloud();
+pull();
 })();
 </script>
 </body>
